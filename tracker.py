@@ -111,7 +111,42 @@ def freeze_streaks(checkins, resolution, today):
 # -------- Level 4 --------
 # (longest, current) streak of weeks in a row that met the goal.
 def weekly_streaks(checkins, resolution, per_week, today):
-    return None
+    weeks = {}
+
+    for day, name in checkins:
+        if name == resolution:
+            current_date = date.fromisoformat(day)
+            monday = current_date - timedelta(days=current_date.weekday())
+
+            if monday not in weeks:
+                weeks[monday] = set()
+
+            weeks[monday].add(current_date)
+
+    today = date.fromisoformat(today)
+    current_monday = today - timedelta(days=today.weekday())
+
+    longest = 0
+    streak = 0
+    current = 0
+
+    first_week = min(weeks) if weeks else current_monday
+    week = first_week
+
+    while week <= current_monday:
+        if len(weeks.get(week, set())) >= per_week:
+            streak += 1
+        elif week != current_monday:
+            streak = 0
+
+        longest = max(longest, streak)
+
+        if week == current_monday:
+            current = streak
+
+        week += timedelta(days=7)
+
+    return (longest, current)
 
 
 # -------- Level 5 --------
