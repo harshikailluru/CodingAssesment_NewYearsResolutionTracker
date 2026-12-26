@@ -152,12 +152,78 @@ def weekly_streaks(checkins, resolution, per_week, today):
 # -------- Level 5 --------
 # Turn the messy log into check ins. Returns (checkins, bad_lines).
 def clean_log(lines, goals, today):
-    return None
+    checkins = []
+    bad_lines = []
+    today = date.fromisoformat(today)
+
+    for i, line in enumerate(lines):
+        parts = line.strip().lower().split(",")
+        if len(parts) != 2:
+            bad_lines.append(i + 1)
+            continue
+
+        first = parts[0].strip()
+        resolution = parts[1].strip()
+
+        if first == "undo":
+            for j in range(len(checkins) - 1, -1, -1):
+                if checkins[j][1] == resolution:
+                    checkins.pop(j)
+                    break
+            else:
+                bad_lines.append(i + 1)
+            continue
+
+        if resolution not in goals:
+            bad_lines.append(i + 1)
+            continue
+
+        try:
+            if "/" in first:
+                pieces = first.split("/")
+                if len(pieces) != 3 or len(pieces[2]) != 4:
+                    raise ValueError
+                parsed = date(int(pieces[2]), int(pieces[0]), int(pieces[1]))
+            else:
+                parsed = date.fromisoformat(first)
+        except ValueError:
+            bad_lines.append(i + 1)
+            continue
+
+        if parsed > today:
+            bad_lines.append(i + 1)
+            continue
+
+        checkins.append((parsed.isoformat(), resolution))
+
+    return checkins, bad_lines
 
 
 # One row per resolution: (resolution, days, longest, current, unit).
 def report(lines, goals, today):
-    return None
+    checkins, bad_lines = clean_log(lines, goals, today)
+
+    rows = []
+
+    for resolution, goal in goals.items():
+        days = days_done(checkins, resolution)
+
+        if goal == "daily":
+            longest, current = freeze_streaks(
+                checkins, resolution, today
+            )
+            unit = "days"
+        else:
+            longest, current = weekly_streaks(
+                checkins, resolution, goal, today
+            )
+            unit = "weeks"
+
+        rows.append((resolution, days, longest, current, unit))
+
+    rows.sort(key=lambda row: (-row[1], row[0]))
+
+    return rows
 
 
 if __name__ == "__main__":
